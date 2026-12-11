@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "Aou" "\0"
             VALUE "FileDescription", "Aou" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "aou" "\0"
+            VALUE "InternalName", "clash" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2025 Aou. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Aou.exe" "\0"
+            VALUE "OriginalFilename", "FlClash.exe" "\0"
             VALUE "ProductName", "Aou" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
