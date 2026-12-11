@@ -14,6 +14,7 @@ into a blob, while a two-stroke A stays readable.
 
 import io
 import sys
+import time
 import urllib.request
 
 from PIL import Image, ImageDraw
@@ -24,6 +25,7 @@ TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 MASTER = 1024
 MARGIN = 1.04
 GLYPH_SUPERSAMPLE = 8
+DOWNLOAD_ATTEMPTS = 4
 
 # State 1 idle, 2 connecting, 3 connected, 4 tun/full.
 TRAY_COLORS = {
@@ -35,9 +37,21 @@ TRAY_COLORS = {
 
 
 def load(url: str) -> Image.Image:
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=90) as response:
-        return Image.open(io.BytesIO(response.read())).convert("RGBA")
+    """The CDN is flaky from CI runners, and a dead link must not fail the build."""
+    last: Exception | None = None
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        try:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "Mozilla/5.0"}
+            )
+            with urllib.request.urlopen(request, timeout=90) as response:
+                return Image.open(io.BytesIO(response.read())).convert("RGBA")
+        except Exception as exc:  # noqa: BLE001 - retried below
+            last = exc
+            print(f"download attempt {attempt + 1} failed: {exc}")
+            time.sleep(3 * (attempt + 1))
+    assert last is not None
+    raise last
 
 
 def trimmed_square(image: Image.Image) -> Image.Image:
@@ -57,7 +71,7 @@ def aou_glyph(color) -> Image.Image:
     width = int(side * 0.16)
     cap = width / 2
 
-    def at(x: float, y: float) -> tuple[float, float]:
+    def at(x: float, y: float):
         return (side * x, side * y)
 
     strokes = [
