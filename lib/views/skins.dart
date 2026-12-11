@@ -1,0 +1,209 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
+
+/// A skin names a whole set of theme properties, so one tap retunes the app
+/// instead of five separate switches.
+class SkinPreset {
+  const SkinPreset({
+    required this.name,
+    required this.color,
+    this.colorStyle = ColorStyle.vivid,
+    this.pureBlack = false,
+    this.liquidGlass = LiquidGlassMode.none,
+    this.sidebarBlur = false,
+  });
+
+  final String name;
+
+  /// Null follows the system accent color.
+  final int? color;
+  final ColorStyle colorStyle;
+  final bool pureBlack;
+  final LiquidGlassMode liquidGlass;
+  final bool sidebarBlur;
+
+  bool matches(ThemeProps props) {
+    return props.primaryColor == color &&
+        props.colorStyle == colorStyle &&
+        props.pureBlack == pureBlack &&
+        props.liquidGlass == liquidGlass &&
+        props.sidebarBlur == sidebarBlur;
+  }
+}
+
+const followSystemSkin = SkinPreset(name: '跟随系统', color: null);
+
+const skinPresets = <SkinPreset>[
+  SkinPreset(name: 'Aou 原色', color: 0xFF6C4BF6),
+  SkinPreset(name: '极光青', color: 0xFF00B3A4),
+  SkinPreset(name: '深海蓝', color: 0xFF2F6BFF, liquidGlass: LiquidGlassMode.standard),
+  SkinPreset(name: '落日橙', color: 0xFFFF6A3D),
+  SkinPreset(name: '樱花粉', color: 0xFFF2568E, colorStyle: ColorStyle.soft),
+  SkinPreset(name: '松林绿', color: 0xFF2F9E6B, colorStyle: ColorStyle.soft),
+  SkinPreset(
+    name: '暗夜紫',
+    color: 0xFF7C5CFF,
+    pureBlack: true,
+    liquidGlass: LiquidGlassMode.standard,
+  ),
+  SkinPreset(
+    name: '雾灰',
+    color: 0xFF7A8089,
+    colorStyle: ColorStyle.monochrome,
+    pureBlack: true,
+  ),
+];
+
+class SkinSection extends ConsumerWidget {
+  const SkinSection({super.key});
+
+  void _apply(WidgetRef ref, SkinPreset preset) {
+    ref.read(themeSettingProvider.notifier).update((state) {
+      final color = preset.color;
+      final primaryColors =
+          color == null || state.primaryColors.contains(color)
+          ? state.primaryColors
+          : [...state.primaryColors, color];
+      return state.copyWith(
+        primaryColor: color,
+        primaryColors: primaryColors,
+        colorStyle: preset.colorStyle,
+        pureBlack: preset.pureBlack,
+        liquidGlass: preset.liquidGlass,
+        sidebarBlur: preset.sidebarBlur,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeProps = ref.watch(themeSettingProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InfoHeader(
+          info: Info(label: '主题皮肤', glyph: AppGlyphs.palette),
+        ),
+        Padding(
+          padding: context.listInsets.page(top: infoSectionContentGap),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final preset in skinPresets)
+                _SkinCard(
+                  preset: preset,
+                  selected: preset.matches(themeProps),
+                  onPressed: () => _apply(ref, preset),
+                ),
+              _SkinCard(
+                preset: followSystemSkin,
+                selected: followSystemSkin.matches(themeProps),
+                onPressed: () => _apply(ref, followSystemSkin),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SkinCard extends StatelessWidget {
+  const _SkinCard({
+    required this.preset,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  static const _width = 74.0;
+  static const _height = 50.0;
+
+  final SkinPreset preset;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final color = preset.color == null
+        ? colorScheme.primary
+        : Color(preset.color!);
+    final foreground = ThemeData.estimateBrightnessForColor(color);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onPressed,
+      child: SizedBox(
+        width: _width,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: _width,
+              height: _height,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [color, color.withValues(alpha: 0.55)],
+                ),
+                border: Border.all(
+                  color: selected ? colorScheme.onSurface : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: foreground == Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  if (preset.pureBlack ||
+                      preset.liquidGlass != LiquidGlassMode.none)
+                    Container(
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: foreground == Brightness.dark
+                            ? Colors.white24
+                            : Colors.black26,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              preset.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: selected
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
