@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/advanced.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
+import 'skins.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
@@ -65,6 +66,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       title: context.appLocalizations.settings,
       items: [
         const _LocaleItem(),
+        const _SkinItem(),
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
         if (system.isAndroid) const _AccessItem(),
@@ -142,6 +144,19 @@ class _LocaleItem extends ConsumerWidget {
           : basicLocaleListResolution([
               currentLocale,
             ], AppLocalizations.supportedLocales),
+    );
+  }
+}
+
+class _SkinItem extends StatelessWidget {
+  const _SkinItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.palette),
+      title: const Text('皮肤'),
+      widget: const SkinView(),
     );
   }
 }
