@@ -1,0 +1,75 @@
+name: aou-windows
+
+# Builds a portable Windows x64 bundle of Aou and uploads it as a build artifact.
+# Fork of concord-net/FlClash; the upstream release job only runs in the original
+# repository, so this one covers the fork.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+
+concurrency:
+  group: aou-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      # The submodules are declared with SSH URLs; use HTTPS in CI.
+      - name: Rewrite submodule URLs
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package portable zip
+        run: |
+          $exe = Get-ChildItem -Path build\windows -Recurse -Filter 'FlClash.exe' |
+            Where-Object { $_.FullName -match 'Release' } |
+            Select-Object -First 1
+          if (-not $exe) { throw 'FlClash.exe not found under build\windows' }
+          Write-Host "Bundling $($exe.FullName)"
+          Compress-Archive -Path (Join-Path $exe.DirectoryName '*') -DestinationPath 'Aou-windows-x64.zip' -Force
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aou-windows-x64
+          path: Aou-windows-x64.zip
+          overwrite: true
+          retention-days: 30
