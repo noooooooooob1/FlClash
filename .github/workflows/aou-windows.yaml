@@ -9,8 +9,6 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '**/*.md'
 
 concurrency:
   group: aou-windows-${{ github.ref }}
@@ -52,6 +50,13 @@ jobs:
           git clone --depth 1 --branch $env:FLUTTER_VERSION https://github.com/flutter/flutter.git $dir
           "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           & "$dir\bin\flutter.bat" --version
+
+      # Rewrites the exe icon, the in-app logo and the window icon before the build.
+      - name: Apply the Aou app icon
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check pillow
+          python .github/aou/make_icons.py
 
       - name: Install dependencies
         run: flutter pub get
