@@ -4,7 +4,7 @@ name: aou-windows
 # Fork of concord-net/FlClash; the upstream release job only runs in the original
 # repository, so this one covers the fork.
 #
-# A failed build pushes its compiler output to the ci-log branch, which the
+# A failed build pushes its step output to the ci-log branch, which the
 # repository owner reads through the API: github.com itself is not reachable
 # from the machine that drives these builds.
 
@@ -63,8 +63,11 @@ jobs:
       - name: Apply the Aou app icon
         shell: pwsh
         run: |
-          python -m pip install --quiet --disable-pip-version-check pillow
-          python .github/aou/make_icons.py
+          python -m pip install --quiet --disable-pip-version-check pillow 2>&1 |
+            Tee-Object -FilePath icon.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python .github/aou/make_icons.py 2>&1 | Tee-Object -FilePath icon.log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install dependencies
         run: flutter pub get
@@ -92,16 +95,24 @@ jobs:
           overwrite: true
           retention-days: 30
 
-      # Only the tail matters, and it has to fit a commit the owner can read.
-      - name: Publish the build log
+      # Only the tails matter, and they have to fit a commit the owner can read.
+      - name: Publish the step output
         if: failure()
         shell: pwsh
         run: |
-          if (-not (Test-Path build.log)) { 'no build.log written' | Out-File build.log }
-          Get-Content build.log -Tail 300 | Set-Content -Path ci-log.txt
+          $out = @()
+          foreach ($log in @('icon.log', 'build.log')) {
+            $out += "===== $log ====="
+            if (Test-Path $log) {
+              $out += (Get-Content $log -Tail 250)
+            } else {
+              $out += 'not written'
+            }
+          }
+          $out -join "`n" | Set-Content -Path ci-log.txt
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout --orphan ci-log
           git add -f ci-log.txt
-          git commit -m "ci: windows build log"
+          git commit -m "ci: windows step output"
           git push -f origin ci-log
