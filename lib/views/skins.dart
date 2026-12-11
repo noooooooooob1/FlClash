@@ -43,7 +43,11 @@ const followSystemSkin = SkinPreset(name: '跟随系统', color: null);
 const skinPresets = <SkinPreset>[
   SkinPreset(name: 'Aou 原色', color: 0xFF6C4BF6),
   SkinPreset(name: '极光青', color: 0xFF00B3A4),
-  SkinPreset(name: '深海蓝', color: 0xFF2F6BFF, liquidGlass: LiquidGlassMode.standard),
+  SkinPreset(
+    name: '深海蓝',
+    color: 0xFF2F6BFF,
+    liquidGlass: LiquidGlassMode.standard,
+  ),
   SkinPreset(name: '落日橙', color: 0xFFFF6A3D),
   SkinPreset(name: '樱花粉', color: 0xFFF2568E, colorStyle: ColorStyle.soft),
   SkinPreset(name: '松林绿', color: 0xFF2F9E6B, colorStyle: ColorStyle.soft),
@@ -61,14 +65,31 @@ const skinPresets = <SkinPreset>[
   ),
 ];
 
+class SkinView extends StatelessWidget {
+  const SkinView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      title: '皮肤',
+      body: ListView(
+        padding: EdgeInsets.only(
+          top: context.appBarInset,
+          bottom: 32 + context.bottomInset,
+        ),
+        children: const [SkinSection()],
+      ),
+    );
+  }
+}
+
 class SkinSection extends ConsumerWidget {
   const SkinSection({super.key});
 
   void _apply(WidgetRef ref, SkinPreset preset) {
     ref.read(themeSettingProvider.notifier).update((state) {
       final color = preset.color;
-      final primaryColors =
-          color == null || state.primaryColors.contains(color)
+      final primaryColors = color == null || state.primaryColors.contains(color)
           ? state.primaryColors
           : [...state.primaryColors, color];
       return state.copyWith(
@@ -88,9 +109,7 @@ class SkinSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InfoHeader(
-          info: Info(label: '主题皮肤', glyph: AppGlyphs.palette),
-        ),
+        InfoHeader(info: Info(label: '主题皮肤', glyph: AppGlyphs.palette)),
         Padding(
           padding: context.listInsets.page(top: infoSectionContentGap),
           child: Wrap(
@@ -136,7 +155,9 @@ class _SkinCard extends StatelessWidget {
     final color = preset.color == null
         ? colorScheme.primary
         : Color(preset.color!);
-    final foreground = ThemeData.estimateBrightnessForColor(color);
+    final isDark = ThemeData.estimateBrightnessForColor(color) ==
+        Brightness.dark;
+    final ink = isDark ? Colors.white : Colors.black;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onPressed,
@@ -148,7 +169,7 @@ class _SkinCard extends StatelessWidget {
             Container(
               width: _width,
               height: _height,
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 gradient: LinearGradient(
@@ -166,26 +187,21 @@ class _SkinCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    width: 16,
-                    height: 16,
+                    width: 14,
+                    height: 14,
                     decoration: BoxDecoration(
-                      color: foreground == Brightness.dark
-                          ? Colors.white
-                          : Colors.black,
+                      color: ink.withValues(alpha: 0.85),
                       shape: BoxShape.circle,
                     ),
                   ),
-                  if (preset.pureBlack ||
-                      preset.liquidGlass != LiquidGlassMode.none)
-                    Container(
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: foreground == Brightness.dark
-                            ? Colors.white24
-                            : Colors.black26,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
+                  Container(
+                    height: 5,
+                    width: 34,
+                    decoration: BoxDecoration(
+                      color: ink.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(3),
                     ),
+                  ),
                 ],
               ),
             ),
