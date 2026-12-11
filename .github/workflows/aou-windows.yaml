@@ -1,16 +1,14 @@
 name: aou-windows
 
-# Builds a portable Windows x64 bundle of Aou and publishes it as a release asset,
-# so it can be downloaded without a GitHub login.
+# Builds a portable Windows x64 bundle of Aou and uploads it as a build artifact.
+# Fork of concord-net/FlClash; the upstream release job only runs in the original
+# repository, so this one covers the fork.
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-
-permissions:
-  contents: write
 
 concurrency:
   group: aou-windows-${{ github.ref }}
@@ -82,24 +80,3 @@ jobs:
           path: Aou-windows-x64.zip
           overwrite: true
           retention-days: 30
-
-      # A release asset needs no login to download, unlike a workflow artifact.
-      - name: Publish release asset
-        if: github.ref == 'refs/heads/main'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = 'aou-latest'
-          gh release view $tag *> $null
-          if (-not $?) {
-            gh release create $tag --title 'Aou Windows build' --notes 'Latest automatic Windows x64 build.' --prerelease
-          }
-          gh release upload $tag Aou-windows-x64.zip --clobber
-
-      - name: Report download URL
-        if: github.ref == 'refs/heads/main'
-        shell: pwsh
-        run: |
-          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/aou-latest/Aou-windows-x64.zip"
-          "Direct download: $url" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
