@@ -4,7 +4,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -144,6 +144,9 @@ class _SkinCard extends StatelessWidget {
 
   static const _width = 74.0;
   static const _height = 50.0;
+  static const _clear = Color(0x00000000);
+  static const _white = Color(0xFFFFFFFF);
+  static const _black = Color(0xFF000000);
 
   final SkinPreset preset;
   final bool selected;
@@ -151,13 +154,12 @@ class _SkinCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colorScheme;
     final color = preset.color == null
         ? colorScheme.primary
         : Color(preset.color!);
-    final isDark = ThemeData.estimateBrightnessForColor(color) ==
-        Brightness.dark;
-    final ink = isDark ? Colors.white : Colors.black;
+    // White reads on a dark fill and black on a light one.
+    final ink = color.computeLuminance() < 0.5 ? _white : _black;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onPressed,
@@ -178,7 +180,7 @@ class _SkinCard extends StatelessWidget {
                   colors: [color, color.withValues(alpha: 0.55)],
                 ),
                 border: Border.all(
-                  color: selected ? colorScheme.onSurface : Colors.transparent,
+                  color: selected ? colorScheme.onSurface : _clear,
                   width: 2,
                 ),
               ),
@@ -195,8 +197,8 @@ class _SkinCard extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    height: 5,
                     width: 34,
+                    height: 5,
                     decoration: BoxDecoration(
                       color: ink.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(3),
