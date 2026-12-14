@@ -1,18 +1,21 @@
 """Rebuild the Aou app icons from the source artwork.
 
 Downloads the icon, trims its transparent padding, and writes every file the
-Windows build reads:
+builds read:
 
 - assets/images/icon.png   the in-app logo
 - assets/images/icon.ico   the window icon the desktop runner loads
 - windows/runner/resources/app_icon.ico   the exe icon (Runner.rc -> IDI_APP_ICON)
 - assets/images/tray/windows/status_1..4.ico   the tray icons, one per state
+- android/app/src/main/res/**   the launcher icons (adaptive + legacy webp)
 
 The tray icons are drawn rather than downscaled: at 16 px a square logo turns
-into a blob, while a two-stroke A stays readable.
+into a blob, while a two-stroke A stays readable. The Android foreground is the
+same two-stroke A, drawn white on a brand background colour.
 """
 
 import io
+import os
 import sys
 import time
 import urllib.request
@@ -26,6 +29,19 @@ MASTER = 1024
 MARGIN = 1.04
 GLYPH_SUPERSAMPLE = 8
 DOWNLOAD_ATTEMPTS = 4
+
+ANDROID_RES = "android/app/src/main/res"
+MIPMAP_DENSITIES = {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
+}
+ADAPTIVE_DP = 108
+ADAPTIVE_SCALE = 4
+ADAPTIVE_BACKGROUND = "#FF5B3FEA"
+GLYPH_RATIO = 0.46
 
 # State 1 idle, 2 connecting, 3 connected, 4 tun/full.
 TRAY_COLORS = {
@@ -95,6 +111,73 @@ def write_tray_icons() -> None:
         aou_glyph(color).save(path, sizes=sizes)
 
 
+ADAPTIVE_ICON = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/aou_launcher_background"/>
+    <foreground android:drawable="@drawable/aou_launcher_fg"/>
+    <monochrome android:drawable="@drawable/aou_launcher_fg"/>
+</adaptive-icon>
+"""
+
+ADAPTIVE_COLOR = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aou_launcher_background">%s</color>
+</resources>
+"""
+
+
+def write_android_icons(master: Image.Image) -> None:
+    """Android 8+ draws the adaptive icon, older releases the legacy webp."""
+    if not os.path.isdir(ANDROID_RES):
+        print("no android/ in this tree, skipping the launcher icons")
+        return
+
+    side = ADAPTIVE_DP * ADAPTIVE_SCALE
+    glyph = int(side * GLYPH_RATIO)
+    foreground = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    mark = aou_glyph((255, 255, 255, 255)).resize((glyph, glyph), Image.LANCZOS)
+    foreground.paste(mark, ((side - glyph) // 2, (side - glyph) // 2), mark)
+    foreground.save(
+        f"{ANDROID_RES}/drawable/aou_launcher_fg.webp",
+        format="WEBP",
+        quality=95,
+        lossless=True,
+    )
+
+    with open(f"{ANDROID_RES}/values/aou_colors.xml", "w", encoding="utf-8") as file:
+        file.write(ADAPTIVE_COLOR % ADAPTIVE_BACKGROUND)
+    for name in ("ic_launcher", "ic_launcher_round"):
+        with open(
+            f"{ANDROID_RES}/mipmap-anydpi-v26/{name}.xml", "w", encoding="utf-8"
+        ) as file:
+            file.write(ADAPTIVE_ICON)
+
+    for density, size in MIPMAP_DENSITIES.items():
+        square = master.resize((size, size), Image.LANCZOS)
+        square.save(
+            f"{ANDROID_RES}/mipmap-{density}/ic_launcher.webp",
+            format="WEBP",
+            quality=95,
+        )
+        round_mask = Image.new("L", (size * 4, size * 4), 0)
+        ImageDraw.Draw(round_mask).ellipse(
+            [0, 0, size * 4 - 1, size * 4 - 1], fill=255
+        )
+        rounded = square.copy()
+        rounded.putalpha(round_mask.resize((size, size), Image.LANCZOS))
+        rounded.save(
+            f"{ANDROID_RES}/mipmap-{density}/ic_launcher_round.webp",
+            format="WEBP",
+            quality=95,
+        )
+
+    print(
+        "Aou android icons written: drawable/aou_launcher_fg.webp, "
+        "values/aou_colors.xml, mipmap-anydpi-v26/ic_launcher*.xml, "
+        "mipmap-*/ic_launcher*.webp"
+    )
+
+
 def main() -> None:
     master = trimmed_square(load(URL))
     sizes = [(size, size) for size in ICO_SIZES]
@@ -104,6 +187,7 @@ def main() -> None:
     )
     master.save("windows/runner/resources/app_icon.ico", sizes=sizes)
     write_tray_icons()
+    write_android_icons(master)
     print(
         "Aou icons written: assets/images/icon.png, assets/images/icon.ico, "
         "windows/runner/resources/app_icon.ico, assets/images/tray/windows/status_1..4.ico"
