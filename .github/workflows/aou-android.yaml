@@ -121,6 +121,28 @@ jobs:
           path: ./dist
           overwrite: true
 
+      # github.com is unreachable from the author's network most of the day, while
+      # api.github.com stays up, so the apk also rides a branch as numbered slices
+      # that curl can pull anonymously through the contents API.
+      - name: Publish the apk slices on the aou-apk branch
+        if: success()
+        run: |
+          set -euo pipefail
+          rm -rf apk-parts
+          mkdir -p apk-parts
+          for f in dist/*.apk; do
+            split -b 4000000 -d -a 2 "$f" "apk-parts/$(basename "$f").part-"
+          done
+          ls -l apk-parts
+          sha256sum dist/*.apk > apk-parts/apk.sha256
+          cat apk-parts/apk.sha256
+          git config user.name aou-bot
+          git config user.email aou-bot@users.noreply.github.com
+          git checkout --orphan aou-apk
+          git add -f apk-parts
+          git commit -m 'Aou apk slices'
+          git push -f origin aou-apk
+
       - name: Publish the step output
         if: failure()
         run: |
