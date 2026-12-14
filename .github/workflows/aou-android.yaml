@@ -25,7 +25,6 @@ env:
   FLUTTER_VERSION: '3.50.1'
   GO_VERSION: '1.27.1'
   NDK_VERSION: r28c
-  ANDROID_ARCH: arm64
 
 jobs:
   android:
@@ -68,7 +67,7 @@ jobs:
           echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
 
       - name: Setup NDK
-        uses: nttld/setup-ndk@v1
+        uses: ntld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: ${{ env.NDK_VERSION }}
@@ -126,8 +125,8 @@ jobs:
         if: failure()
         run: |
           : > ci-log-android.txt
-          [ -f build.log ] && tail -n 300 build.log >> ci-log-android.txt
-          [ -f icon.log ] && tail -n 100 icon.log >> ci-log-android.txt
+          if [ -f build.log ]; then tail -n 300 build.log >> ci-log-android.txt; fi
+          if [ -f icon.log ]; then tail -n 100 icon.log >> ci-log-android.txt; fi
           git config user.name aou-bot
           git config user.email aou-bot@users.noreply.github.com
           git checkout --orphan ci-log-android
