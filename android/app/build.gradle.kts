@@ -69,8 +69,11 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
+                // Aou is a personal build: without a keystore the release apk is
+                // signed with the fixed Android debug key so a newer build still
+                // installs over the previous one. No applicationIdSuffix, so the
+                // package stays com.aou.client.
                 signingConfig = signingConfigs.getByName("debug")
-                applicationIdSuffix = ".dev"
             }
 
             proguardFiles(
