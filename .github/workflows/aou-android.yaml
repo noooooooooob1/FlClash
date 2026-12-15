@@ -1,0 +1,157 @@
+name: aou-android
+
+# Builds the Aou Android apk for personal use. The upstream release job only
+# runs in chen08209/FlClash, so this fork has to drive the Android toolchain
+# itself: Go core through gomobile, Rust plugin, then `dart tool/package.dart
+# android`. Without a keystore the release apk is signed with the fixed debug
+# key, see android/app/build.gradle.kts.
+
+on:
+  push:
+    paths:
+      - '.github/workflows/aou-android.yaml'
+      - '.github/aou/make_icons.py'
+      - 'android/**'
+      - 'core/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: aou-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+  NDK_VERSION: r28c
+
+jobs:
+  android:
+    name: Aou Android ${{ matrix.arch }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            core/go.sum
+            plugins/setup/setup_hooks/lib/src/go_builder.dart
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Flutter
+        run: |
+          git clone --depth 1 --branch "${{ env.FLUTTER_VERSION }}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Install Pillow
+        run: python3 -m pip install --disable-pip-version-check pillow 2>&1 | tee -a icon.log
+
+      - name: Apply the Aou app icon
+        run: python3 .github/aou/make_icons.py 2>&1 | tee -a icon.log
+
+      # The core embeds this bundle and FlClashHttpOverrides.trustCoreRoots loads it for Dart.
+      - name: Fetch CA certificates
+        shell: bash
+        env:
+          CA_BUNDLE: cacert-2026-09-25.pem
+          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Install dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Prepare the android project
+        working-directory: android
+        run: |
+          {
+            echo "flutter.sdk=$FLUTTER_ROOT"
+            echo "sdk.dir=$ANDROID_HOME"
+          } > local.properties
+          wrapper="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          test -d "$wrapper" || flutter precache
+          cp -R "$wrapper/." .
+          chmod +x gradlew
+
+      - name: Build the Aou apk
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          dart tool/package.dart android --arch "${{ matrix.arch }}" --env stable -v 2>&1 | tee build.log
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aou-android-${{ matrix.arch }}
+          path: ./dist
+          overwrite: true
+
+      # github.com is unreachable from the author's network most of the day, while
+      # api.github.com stays up, so the apk also rides a branch as numbered slices
+      # that curl can pull anonymously through the contents API.
+      - name: Publish the apk slices on the aou-apk branch
+        if: success()
+        run: |
+          set -euo pipefail
+          rm -rf apk-parts
+          mkdir -p apk-parts
+          for f in dist/*.apk; do
+            split -b 4000000 -d -a 2 "$f" "apk-parts/$(basename "$f").part-"
+          done
+          ls -l apk-parts
+          sha256sum dist/*.apk > apk-parts/apk.sha256
+          cat apk-parts/apk.sha256
+          git config user.name aou-bot
+          git config user.email aou-bot@users.noreply.github.com
+          git checkout --orphan aou-apk
+          git add -f apk-parts
+          git commit -m 'Aou apk slices'
+          git push -f origin aou-apk
+
+      - name: Publish the step output
+        if: failure()
+        run: |
+          : > ci-log-android.txt
+          if [ -f build.log ]; then tail -n 300 build.log >> ci-log-android.txt; fi
+          if [ -f icon.log ]; then tail -n 100 icon.log >> ci-log-android.txt; fi
+          git config user.name aou-bot
+          git config user.email aou-bot@users.noreply.github.com
+          git checkout --orphan ci-log-android
+          git add -f ci-log-android.txt
+          git commit -m 'android ci log'
+          git push -f origin ci-log-android
