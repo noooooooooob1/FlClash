@@ -64,15 +64,18 @@ android {
         }
 
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Aou ships unminified: the Go core and the Rust plugin talk to the
+            // JVM through reflection and JNI names R8 can strip, and a personal
+            // build has no size budget to win back.
+            isMinifyEnabled = false
+            isShrinkResources = false
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
-                // Aou is a personal build: without a keystore the release apk is
-                // signed with the fixed Android debug key so a newer build still
-                // installs over the previous one. No applicationIdSuffix, so the
-                // package stays com.aou.client.
+                // Without a keystore the release apk is signed with the fixed
+                // Android debug key so a newer build still installs over the
+                // previous one. No applicationIdSuffix, so the package stays
+                // com.aou.client.
                 signingConfig = signingConfigs.getByName("debug")
             }
 
