@@ -14,7 +14,12 @@ const appHelperService = 'FlClashHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const packageName = 'com.aou.client';
+
+/// The prefix of every platform channel name, and of the component names in
+/// [Components] on Android. It is the Kotlin package of the fork, not the
+/// applicationId: the apk installs as com.aou.client while the JVM classes stay
+/// under com.follow.clash, and renaming either side breaks every channel.
+const packageName = 'com.follow.clash';
 final unixSocketPath = '/tmp/FlClashSocket_${Random().nextInt(10000)}.sock';
 final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomPipeId()}';
 const helperPort = 47890;
